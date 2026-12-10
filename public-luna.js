@@ -66,14 +66,21 @@ export function registerPublicLuna({app,pool,limit,salon,availability,OpenAI}){
    }
    const knownService=services.rows.some(service=>[message,...history.map(item=>item.content)].some(text=>text.toLowerCase().includes(service.name.toLowerCase())));
    const english=/\b(available|appointment|haircut|morning|afternoon)\b/i.test(message)&&!/[¿]|\b(cita|disponible|corte)\b/i.test(message);
+   const uncheckedReply=english
+    ? 'I could not verify that time. Please confirm the service and date so I can check the live schedule.'
+    : 'No pude verificar ese horario. Confírmame el servicio y la fecha para consultar la agenda real.';
+   const proposalReply=english
+    ? 'Review the summary and select Confirmar cita to book.'
+    : 'Revisa el resumen y pulsa Confirmar cita para reservar.';
    let proposal=null,checkedClock=null;
+   const finish=(reply)=>res.json({reply:proposal?proposalReply:requestedClock?(checkedClock||uncheckedReply):reply,proposal});
    for(let turn=0;turn<3;turn++){
     const out=await ai.responses.create({model,instructions,input,tools:lunaTools,parallel_tool_calls:false,...(turn===0&&requestedClock&&knownService?{tool_choice:'required'}:{}),max_output_tokens:1200,store:false,...(/^gpt-5\.6/.test(model)?{reasoning:{effort:'none'}}:{})});
     const calls=(out.output||[]).filter(item=>item.type==='function_call');
     if(!calls.length){
      const reply=out.output_text?.trim();
-     if(!reply)throw Object.assign(new Error('empty'),{status:502});
-     return res.json({reply:checkedClock&&!proposal?checkedClock:reply,proposal});
+     if(!reply&&!proposal&&!requestedClock)throw Object.assign(new Error('empty'),{status:502});
+     return finish(reply);
     }
     input.push(...out.output);
     for(const call of calls){
@@ -81,6 +88,7 @@ export function registerPublicLuna({app,pool,limit,salon,availability,OpenAI}){
      try{
       if(!['consultar_horarios','preparar_reserva'].includes(call.name))throw Error('Herramienta no disponible.');
       if(call.name==='preparar_reserva')proposal=null;
+      if(requestedClock)checkedClock=null;
       const args=JSON.parse(call.arguments);
       const data=await availability(pool,shop.id,args.serviceId,args.professionalId,args.date);
       result={timezone:data.shop.business_hours.timezone,service:{id:data.service.id,name:data.service.name,duration_minutes:data.service.duration_minutes},slots:data.slots.map(slot=>slot.toISOString())};
@@ -116,7 +124,7 @@ export function registerPublicLuna({app,pool,limit,salon,availability,OpenAI}){
      input.push({type:'function_call_output',call_id:call.call_id,output:JSON.stringify(result)});
     }
    }
-   res.json({reply:proposal?'Revisa el resumen y pulsa Confirmar cita para reservar.':'Necesito que elijas el servicio y la fecha para continuar.',proposal});
+   return finish(english?'Please choose the service and date to continue.':'Necesito que elijas el servicio y la fecha para continuar.');
   }catch(error){
    console.error('Luna public:',error.status||error.name||'error');
    const status=error.status===404?404:error.status===502?502:503;

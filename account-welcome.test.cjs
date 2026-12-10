@@ -25,7 +25,8 @@ function welcome({path='/reservar/new',owner=true,marker='/reservar/new',fail=fa
  class Node{constructor(){this.children=[];this.style={};}append(...a){this.children.push(...a);}prepend(...a){this.children.unshift(...a);}after(){}cloneNode(){return new Node();}querySelector(s){return node(s);}replaceChildren(...a){this.children=a;}setAttribute(){}click(){actions.push('click');this.onclick?.();}focus(){actions.push('focus');}scrollIntoView(){} }
  function node(s){if(!nodes.has(s))nodes.set(s,new Node());return nodes.get(s);}
  const data={path,owner,ready:false,items:[{id:'name',label:'Nombre',required:true,complete:true},{id:'hours',label:'Horario',required:true,complete:false}]};
- const script=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'));
+ const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]).find(body=>body.includes("window.addEventListener('account-signed-in'"));
+ assert.ok(script,'missing account welcome script');
  vm.runInNewContext(script,{document:{createElement:()=>new Node(),querySelector:node,getElementById:id=>node('#'+id)},window:{addEventListener:(n,f)=>events[n]=f},localStorage:{getItem:()=>token},sessionStorage:{getItem:k=>store.get(k),removeItem:k=>store.delete(k)},openModal:id=>opened.push(id),closeModal(){},showView:v=>actions.push(v),fetch:async()=>{if(fail)throw Error('offline');return {ok:true,json:async()=>data};}});
  // The real login handler stores the token before dispatching the event.
  return {nodes,opened,store,actions,events,async login(){token='isolated-token';await events['account-signed-in']();}};

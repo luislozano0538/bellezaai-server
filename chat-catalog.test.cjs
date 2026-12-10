@@ -18,20 +18,21 @@ function setup(rows, fail = false) {
 }
 test('loads catalog without appointments and scopes query to authenticated salon', async () => {
   const t = setup([{name: 'valalla', duration_minutes: 240, price_label: '600'}]);
-  await t.handler({user: {salonId: 'salon-A'}, body: {message: '¿Cuánto cuesta valalla?', salonId: 'salon-B'}}, t.res);
+  await t.handler({user: {salonId: 'salon-A'}, body: {message: '¿Qué servicios ofrecen?', salonId: 'salon-B'}}, t.res);
   assert.equal(t.queries[0].params[0], 'salon-A');
   assert.match(t.queries[0].sql, /salon_id=\$1 AND active=true/);
-  assert.match(t.request().instructions, /"name":"valalla","duration_minutes":240,"price_label":"600"/);
+  assert.match(t.request().instructions, /"name":"valalla","duration_minutes":240/);
+  assert.doesNotMatch(t.request().instructions, /"price_label"|"600"/);
   assert.equal(t.res.code, 200);
 });
 test('empty catalog is explicit', async () => {
   const t = setup([]);
-  await t.handler({user: {salonId: 'salon-A'}, body: {message: 'precios'}}, t.res);
+  await t.handler({user: {salonId: 'salon-A'}, body: {message: '¿Qué servicios ofrecen?'}}, t.res);
   assert.match(t.request().instructions, /service_catalog: \[\]/);
 });
 test('database failure does not send an uninformed AI request', async () => {
   const t = setup([], true);
-  await t.handler({user: {salonId: 'salon-A'}, body: {message: 'precios'}}, t.res);
+  await t.handler({user: {salonId: 'salon-A'}, body: {message: '¿Qué servicios ofrecen?'}}, t.res);
   assert.equal(t.res.code, 500);
   assert.equal(t.request(), undefined);
 });
