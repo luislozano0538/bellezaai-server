@@ -71,7 +71,9 @@ try{
  await page.locator('#slots button').first().waitFor();
  await page.locator('#slots button').first().click();
  await page.locator('#toDetails').click();
- assert.match(await page.locator('#summary').innerText(),/Balayage.*240 minutos.*600/);
+ const review=await page.locator('#summary').innerText();
+ assert.match(review,/^Salón de demostración\nBalayage\nProfesional de prueba\n[^\n]+\nZona horaria: America\/New_York$/);
+ assert.doesNotMatch(review,/240 minutos/);
  await page.screenshot({path:'booking-preview/03-review-mobile.png',fullPage:true});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('#submitBooking').click();

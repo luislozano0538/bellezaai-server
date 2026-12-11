@@ -57,7 +57,7 @@ try{
  assert.equal((await api(manage+'/cancel','POST',{token:'x'.repeat(43),expectedStartsAt:receipt.startsAt})).status,404);
  const nextDate=new Date(Date.now()+8*86400000).toISOString().slice(0,10);
  const moveSlots=await api(manage+'/slots','POST',{token:privateToken,expectedStartsAt:receipt.startsAt,date:nextDate});assert.equal(moveSlots.status,200);assert.ok(moveSlots.data.slots.length);
- const moved=await api(manage+'/reschedule','POST',{token:privateToken,expectedStartsAt:receipt.startsAt,date:nextDate,startsAt:moveSlots.data.slots[0]});assert.equal(moved.status,200);assert.equal(moved.data.price,'600');assert.equal(new Date(moved.data.endsAt)-new Date(moved.data.startsAt),240*60000);results.push('Reprogramación conserva precio y duración');
+ const moved=await api(manage+'/reschedule','POST',{token:privateToken,expectedStartsAt:receipt.startsAt,date:nextDate,startsAt:moveSlots.data.slots[0]});assert.equal(moved.status,200);assert.equal(Object.hasOwn(moved.data,'price'),false);assert.equal((await client.query('SELECT price_label_snapshot FROM appointments WHERE id=$1 AND salon_id=$2',[receipt.reference,salonId])).rows[0].price_label_snapshot,'600');assert.equal(new Date(moved.data.endsAt)-new Date(moved.data.startsAt),240*60000);results.push('Reprogramación conserva duración y precio interno sin exponer el precio');
  assert.equal((await api(manage+'/cancel','POST',{token:privateToken,expectedStartsAt:receipt.startsAt})).status,409);
  for(let i=0;i<2;i++)assert.equal((await api(manage+'/cancel','POST',{token:privateToken,expectedStartsAt:moved.data.startsAt})).data.status,'cancelled');
  assert.equal((await client.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n,1);
